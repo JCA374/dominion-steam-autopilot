@@ -243,6 +243,7 @@
     }
     setTimeout(poll, 700);
   }
+  addEventListener('pagehide', () => navigator.sendBeacon('/bye'));   // the window closed: the advisor stops
   poll();
 })();
 </script>

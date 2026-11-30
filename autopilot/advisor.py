@@ -1702,6 +1702,7 @@ def serve(adv: Advisor, port: int):
             if path == "/":
                 self.send(open(PAGE, "rb").read(), "text/html; charset=utf-8")
             elif path == "/state":
+                adv.seen = time.time()
                 with adv.lock:
                     state = {**adv.state, "page": os.path.getmtime(PAGE)}   # a newer page: the window reloads
                     self.send(json.dumps(state).encode(), "application/json")
@@ -1711,9 +1712,39 @@ def serve(adv: Advisor, port: int):
             else:
                 self.send_error(404)
 
+        def do_POST(self):
+            if self.path.split("?")[0] == "/bye":     # the page was closed (or is reloading)
+                adv.bye = time.time()
+                self.send_response(204)
+                self.end_headers()
+            else:
+                self.send_error(404)
+
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
+
+
+def stop_with_window(adv: Advisor, browser):
+    """Closing the advisor's window stops the advisor: the page says goodbye when it closes, and the advisor quits
+    unless the page is back within 4 s (a reload); it also quits when the browser it opened exits."""
+    started = time.time()
+    while True:
+        time.sleep(1)
+        bye = getattr(adv, "bye", 0)
+        if bye and time.time() - bye > 4 and getattr(adv, "seen", 0) < bye:
+            log("advisor window closed: stopping")
+            os._exit(0)
+        # a browser that exits within seconds handed the window to one already running: that is not a close
+        if browser is not None and browser.poll() is not None and browser_exit_counts(browser, started):
+            log("advisor browser exited: stopping")
+            os._exit(0)
+
+
+def browser_exit_counts(browser, started) -> bool:
+    if not hasattr(browser, "exited_at"):
+        browser.exited_at = time.time()
+    return browser.exited_at - started > 5
 
 
 def x11_scale(d) -> float:
@@ -1831,7 +1862,8 @@ def main():
     log(f"page: {url}")
     vision._ocr = make_reader()                   # loaded before the first screenshot
     if not args.no_window:
-        open_window(url)
+        browser = open_window(url)
+        threading.Thread(target=stop_with_window, args=(adv, browser), daemon=True).start()
     try:
         if args.frames:
             adv.replay(args.frames, args.speed)
