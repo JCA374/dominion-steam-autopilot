@@ -1,0 +1,5 @@
+#!/bin/sh
+# The app launcher's command for the advisor (advisor.py --install). Its own name, not python's, so process
+# monitors don't take every .venv python for "Dominion Advisor".
+cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
+exec .venv/bin/python autopilot/advisor.py "$@"

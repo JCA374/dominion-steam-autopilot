@@ -1826,11 +1826,11 @@ def install():
     """'Dominion Advisor' in the app launcher (~/.local/share/applications)."""
     path = os.path.expanduser("~/.local/share/applications/dominion-advisor.desktop")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    py = os.path.join(ROOT, ".venv", "bin", "python")
+    launcher = os.path.join(HERE, "dominion-advisor")   # not python itself: see that script
     with open(path, "w") as f:
         f.write("[Desktop Entry]\nType=Application\nName=Dominion Advisor\n"
                 "Comment=Win chance and suggestions while you play Dominion on Steam\n"
-                f"Exec={py} {os.path.abspath(__file__)}\nPath={ROOT}\nIcon=applications-games\n"
+                f"Exec={launcher}\nPath={ROOT}\nIcon=applications-games\n"
                 "Terminal=false\nCategories=Game;\n")
     print(f"wrote {path}: search for 'Dominion Advisor' in the app launcher")
 
